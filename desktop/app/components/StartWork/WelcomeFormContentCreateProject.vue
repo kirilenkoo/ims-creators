@@ -69,7 +69,7 @@
               ref="inputName"
               v-model="params.projectName"
               class="WelcomeFormContentStart-Action-right"
-              placeholder="Name"
+              :placeholder="$t('desktop.welcome.name')"
               type="text"
             ></ims-input>
           </div>

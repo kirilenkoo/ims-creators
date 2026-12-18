@@ -11,7 +11,7 @@
                     :model-value="projectFolderName"
                     @update:model-value="$emit('update:folder-name', $event)"
                     class="WelcomeFormContentStart-Action-right"
-                    placeholder="Name"
+                    :placeholder="$t('desktop.welcome.folderName')"
                     type="text"
                 ></ims-input>
             </div>

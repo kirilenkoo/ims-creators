@@ -2,6 +2,7 @@
 import { defineI18nConfig } from "#imports"
 import locale_en from "./locales/en"
 import locale_ru from "./locales/ru"
+import locale_zh from "./locales/zh"
 import locale_de from "./locales/de"
 
 export default defineI18nConfig(() => {
@@ -12,7 +13,8 @@ export default defineI18nConfig(() => {
     messages: {
       en: locale_en,
       ru: locale_ru,
-      de: locale_de
+      de: locale_de,
+      zh: locale_zh
     },
   }
 })

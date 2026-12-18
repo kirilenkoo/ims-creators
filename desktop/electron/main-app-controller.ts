@@ -4,20 +4,25 @@ import { app } from 'electron'
 import deskI18nEn from '../i18n/locales/en/desktop';
 import deskI18nRu from '../i18n/locales/ru/desktop';
 
-export type MainSupportedLang = 'ru' | 'en';
+import deskI18nDe from '../i18n/locales/de/desktop';
+import deskI18nZh from '../i18n/locales/zh/desktop';
+import { resolveLanguage, type DesktopLanguage } from '../i18n/languages';
+
+export type MainSupportedLang = DesktopLanguage;
+const locales = { en: deskI18nEn, ru: deskI18nRu, de: deskI18nDe, zh: deskI18nZh };
 
 export class MainAppController{
     private _currentLanguage!: MainSupportedLang;
     private _contextMenuDisposer?: () => void;
 
     private _buildContextMenuLabels(): Options['labels'] {
-        const t = this._loadDesktopLocale()?.desktop?.contextMenu;
-        if (!t) return undefined;
+        const t = locales[this._currentLanguage].desktop.contextMenu;
         return {
             cut: t.cut,
             copy: t.copy,
             paste: t.paste,
             selectAll: t.selectAll,
+            saveImage: t.save,
             saveImageAs: t.saveImageAs,
             copyImage: t.copyImage,
             copyImageAddress: t.copyImageAddress,
@@ -28,11 +33,6 @@ export class MainAppController{
             saveLinkAs: t.saveLinkAs,
             inspect: t.inspect,
         };
-    }
-
-    private _loadDesktopLocale(): typeof deskI18nEn | null {
-        if (this._currentLanguage === 'ru') return deskI18nRu;
-        return deskI18nEn;
     }
 
     private _setupContextMenu() {
@@ -46,14 +46,8 @@ export class MainAppController{
     }
 
     async init(){
-        let lang = await storageGetKey<MainSupportedLang>('lang');
-        if (!lang){
-            lang = 'en';
-            const system_locale = app.getLocale();
-            if (/^ru/i.test(system_locale)) lang = 'ru';
-        }
-        this._currentLanguage = lang;
-
+        const saved = await storageGetKey<string>('lang');
+        this._currentLanguage = resolveLanguage(saved || app.getLocale());
         this._setupContextMenu();
     }
 
@@ -63,14 +57,7 @@ export class MainAppController{
     }
 
     async setLanguage(lang: MainSupportedLang){
-        switch (lang) {
-            case 'ru':
-            case 'en':
-                break;
-            default:
-                lang = 'en';
-                break;
-        }
+        lang = resolveLanguage(lang);
         await storageSetKey('lang', lang);
         this._currentLanguage = lang;
         this._setupContextMenu();

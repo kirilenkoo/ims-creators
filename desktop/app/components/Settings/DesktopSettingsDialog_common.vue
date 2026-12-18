@@ -14,7 +14,8 @@ import ImsSelect from '~ims-app-base/components/Common/ImsSelect.vue';
 import FormBuilder from '~ims-app-base/components/Form/FormBuilder.vue';
 import FormBuilderModelBindObject from "~ims-app-base/components/Form/FormBuilderModelBindObject"
 import UiManager from "~ims-app-base/logic/managers/UiManager"
-import type { LangStr } from '~ims-app-base/logic/types/ProjectTypes';
+import type DesktopUiManager from '#logic/managers/DesktopUiManager';
+import { desktopLanguages, type DesktopLanguage } from '../../../i18n/languages';
 import FormCheckBox from '~ims-app-base/components/Form/FormCheckBox.vue';
 import UiPreferenceManager from '~ims-app-base/logic/managers/UiPreferenceManager';
 import ProjectManager from '~ims-app-base/logic/managers/ProjectManager';
@@ -49,20 +50,7 @@ export default defineComponent({
                 editorProps: {
                     getOptionLabel: (opt: any) => opt.title,
                     reduce: (opt: any) => opt.value,
-                    options: [
-                        {
-                            value: 'en',
-                            title: 'English - English'
-                        }, 
-                        {
-                            value: 'ru',
-                            title: 'Русский - Russian'
-                        }, 
-                        {
-                            value: 'de',
-                            title: 'Deutsche - German'
-                        }
-                    ]
+                    options: desktopLanguages
                 }
             },
             {
@@ -138,10 +126,10 @@ export default defineComponent({
     },
     appLanguage: {
         get(){
-            return this.$getAppManager().get(UiManager).getLanguage();
+            return this.$getAppManager().get<DesktopUiManager>(UiManager).desktopLanguage;
         },
-        set(val: LangStr){
-            return this.$getAppManager().get(UiManager).setLanguage(val);
+        set(val: DesktopLanguage){
+            return this.$getAppManager().get<DesktopUiManager>(UiManager).setLanguage(val);
         }
     },
     currentTheme: {

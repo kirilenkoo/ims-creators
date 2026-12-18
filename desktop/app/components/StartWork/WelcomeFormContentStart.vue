@@ -48,12 +48,9 @@
           v-model="currentLang"
           :options="languagesList"
           :clearable="false"
-          :get-option-label="
-            (opt: any) =>
-              opt ? convertTranslatedTitle(opt.title, (key: any) => $t(key)) : ''
-          "
-          :get-option-key="(opt: any) => opt.name"
-          :reduce="(opt: any) => opt.name"
+          :get-option-label="(opt: any) => opt.title"
+          :get-option-key="(opt: any) => opt.value"
+          :reduce="(opt: any) => opt.value"
           class="WelcomeFormContentStart-Action-select"
         />
       </div>
@@ -66,7 +63,8 @@ import ImsSelect from '~ims-app-base/components/Common/ImsSelect.vue';
 import type { MenuListItem } from '~ims-app-base/logic/types/MenuList';
 import { convertTranslatedTitle } from '~ims-app-base/logic/utils/assets';
 import UiManager from '~ims-app-base/logic/managers/UiManager';
-import type { LangStr } from '~ims-app-base/logic/types/ProjectTypes';
+import type DesktopUiManager from '#logic/managers/DesktopUiManager';
+import { desktopLanguages, type DesktopLanguage } from '../../../i18n/languages';
 import AuthManager from '~ims-app-base/logic/managers/AuthManager';
 import DesktopCreatorManager from '#logic/managers/DesktopCreatorManager';
 
@@ -110,10 +108,10 @@ export default defineComponent({
     },
     currentLang: {
       get() {
-        return this.$getAppManager().get(UiManager).getLanguage();
+        return this.$getAppManager().get<DesktopUiManager>(UiManager).desktopLanguage;
       },
-      set(val: LangStr) {
-        this.$getAppManager().get(UiManager).setLanguage(val);
+      set(val: DesktopLanguage) {
+        this.$getAppManager().get<DesktopUiManager>(UiManager).setLanguage(val);
       },
     },
     currentTheme: {
@@ -124,37 +122,8 @@ export default defineComponent({
         this.$getAppManager().get(UiManager).setColorTheme(val);
       },
     },
-    availableLangs() {
-      return [
-        {
-          value: 'en',
-          title: 'English',
-          enTitle: 'English',
-        }, 
-        {
-          value: 'ru',
-          title: 'Русский',
-          enTitle: 'Russian',
-        }, 
-        {
-          value: 'de',
-          title: 'Deutsche',
-          enTitle: 'German',
-        }];
-    },
     languagesList() {
-      const list: MenuListItem[] = [];
-      for (const lang of this.availableLangs) {
-        list.push({
-          name: lang.value,
-          title: `${lang.title} - ${lang.enTitle}`,
-          action:
-            this.currentLang.substring(0, 2) === lang.value.substring(0, 2)
-              ? undefined
-              : () => this.changeLang(lang.value as LangStr),
-        });
-      }
-      return list;
+      return desktopLanguages;
     },
     themeList() {
       const list: MenuListItem[] = [
@@ -171,9 +140,6 @@ export default defineComponent({
     },
   },
   methods: {
-    changeLang(lang: LangStr) {
-      this.currentLang = lang;
-    },
     convertTranslatedTitle,
     async openFolderAsProject() {
       const res = await window.imshost.fs.showSelectDirectoryDialog();

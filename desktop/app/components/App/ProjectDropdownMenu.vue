@@ -40,7 +40,8 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue';
-import type { LangStr } from '~ims-app-base/logic/types/ProjectTypes';
+import type DesktopUiManager from '#logic/managers/DesktopUiManager';
+import { desktopLanguages, type DesktopLanguage } from '../../../i18n/languages';
 import CaptionString from '~ims-app-base/components/Common/CaptionString.vue';
 import ProjectLink from '~ims-app-base/components/Common/ProjectLink.vue';
 import type { LocalProjectInitInfo } from '#bridge/api/ImsHostProject';
@@ -96,7 +97,7 @@ export default defineComponent({
       await this.$getAppManager().get<DesktopAuthManager>(AuthManager).logout();
       await openSignInLink(this.$router as any);
     },
-    changeLang(lang: LangStr) {
+    changeLang(lang: DesktopLanguage) {
       this.currentLang = lang;
     },
     async openProject(project_path: string){
@@ -193,10 +194,10 @@ export default defineComponent({
   computed: {
     currentLang: {
       get() {
-        return this.$getAppManager().get(UiManager).getLanguage();
+        return this.$getAppManager().get<DesktopUiManager>(UiManager).desktopLanguage;
       },
-      set(val: LangStr) {
-        this.$getAppManager().get(UiManager).setLanguage(val);
+      set(val: DesktopLanguage) {
+        this.$getAppManager().get<DesktopUiManager>(UiManager).setLanguage(val);
       },
     },
     projectTitle(){
@@ -221,13 +222,9 @@ export default defineComponent({
     userInfo() {
       return this.$getAppManager().get(AuthManager).getUserInfo();
     },
-    lang: {
-      get() {
-        return this.$getAppManager().get(UiManager).getLanguage();
-      },
-      set(val: LangStr) {
-        this.$getAppManager().get(UiManager).setLanguage(val);
-      },
+    lang() {
+      // The upstream help and feedback pages have no Chinese edition.
+      return this.currentLang === 'zh' ? 'en' : this.currentLang;
     },
     currentTheme: {
       get() {
@@ -312,20 +309,10 @@ export default defineComponent({
         {
           title: this.$t('mainMenu.lang'),
           icon: 'ri-translate-2',
-          children: [
-            {
-              title: 'EN',
-              action: () => this.changeLang('en'),
-            },
-            {
-              title: 'RU',
-              action: () => this.changeLang('ru'),
-            },
-            {
-              title: 'DE',
-              action: () => this.changeLang('de'),
-            },
-          ],
+          children: desktopLanguages.map(({ value, short }) => ({
+            title: short,
+            action: () => this.changeLang(value),
+          })),
         },
         {
           title: this.$t('desktop.settings.fields.theme'),

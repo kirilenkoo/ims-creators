@@ -1,3 +1,6 @@
+import { registerChineseIconTitles } from '../../../i18n/assetIconTitles';
+import { unref } from 'vue';
+import { resolveLanguage, type DesktopLanguage } from '../../../i18n/languages';
 import type { RouteLocationNamedRaw } from 'vue-router';
 import type { AppManagerContext } from '~ims-app-base/logic/managers/IAppManager';
 import UiManager from '~ims-app-base/logic/managers/UiManager';
@@ -12,6 +15,7 @@ export default class DesktopUiManager extends UiManager {
   private _closeRequestedHandler: (() => void) | null = null;
 
   override async init(context: AppManagerContext) {
+    registerChineseIconTitles();
     await super.init(context);
     this._setupCloseRequestedListener();
   }
@@ -46,15 +50,28 @@ export default class DesktopUiManager extends UiManager {
     return null;
   }
 
-  async loadLanguage(){
-    const saved_lang = await window.imshost.app.getLanguage();
-    if (saved_lang && this.getLanguage() !== saved_lang) {
-      this.setLanguage(saved_lang as LangStr);
+  // ims-app-base 0.7 narrows LangStr to its three bundled languages.
+  // Keep its API at the boundary, and use the full desktop locale for persistence.
+  override getLanguage(): LangStr {
+    return this.desktopLanguage as LangStr;
+  }
+
+  get desktopLanguage(): DesktopLanguage {
+    return resolveLanguage(this.$i18n && unref(this.$i18n.locale));
+  }
+
+  async loadLanguage() {
+    const saved = resolveLanguage(await window.imshost.app.getLanguage());
+    if (this.$i18n && this.desktopLanguage !== saved) {
+      await this.$i18n.setLocale(saved);
     }
   }
-  
-  protected override async setLanguageSave(lang: string): Promise<void> {
-    await window.imshost.app.setLanguage(lang);
+
+  override async setLanguage(lang: DesktopLanguage) {
+    if (!this.$i18n) return;
+    const locale = resolveLanguage(lang);
+    await this.$i18n.setLocale(locale);
+    await window.imshost.app.setLanguage(locale);
   }
 
   override async openLink(to: RouteLocationNamedRaw, new_tab = false){
