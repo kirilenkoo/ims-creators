@@ -2,6 +2,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import pkg from './package.json';
+import { serviceEndpoints } from './config/serviceEndpoints';
 import { fileURLToPath } from 'node:url';
 
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
@@ -10,6 +11,7 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 import { viteImsResolvePlugin } from "../ims-app-base/config/vite-ims-resolve-plugin"
 import type { ViteConfig } from 'nuxt/schema';
 
+const endpoints = serviceEndpoints(__dirname, process.env);
 const dist_electron_path = path.join(__dirname, 'dist-electron')
 const dist_client_path = path.join(__dirname, 'dist-client')
 if (process.env.NODE_ENV === 'production'){
@@ -42,9 +44,9 @@ const viteElectronBuildConfig: ViteConfig = {
     },
   },
   define: {
-    'process.env.CREATORS_API_HOST': JSON.stringify(process.env.CREATORS_API_HOST),
-    'process.env.AUTH_API_HOST': JSON.stringify(process.env.AUTH_API_HOST),
-    'process.env.FILE_STORAGE_API_HOST': JSON.stringify(process.env.FILE_STORAGE_API_HOST)
+    'process.env.CREATORS_API_HOST': JSON.stringify(endpoints.CREATORS_API_HOST),
+    'process.env.AUTH_API_HOST': JSON.stringify(endpoints.AUTH_API_HOST),
+    'process.env.FILE_STORAGE_API_HOST': JSON.stringify(endpoints.FILE_STORAGE_API_HOST)
   },
   resolve: {
     alias: {
@@ -141,15 +143,7 @@ export default defineNuxtConfig({
     public: {
       APP_CONFIGURATION_NAME: 'creators',
 
-      AUTH_API_HOST: process.env.AUTH_API_HOST,
-      CREATORS_API_HOST: process.env.CREATORS_API_HOST,
-      CREATORS_API_CHANGES_WS: process.env.CREATORS_API_CHANGES_WS,
-      FILE_STORAGE_API_HOST: process.env.FILE_STORAGE_API_HOST,
-      SUPERVISOR_API_HOST: process.env.SUPERVISOR_API_HOST,
-      GAMEMANAGER_API_HOST: process.env.GAMEMANAGER_API_HOST,
-      SPACE_API_HOST: process.env.SPACE_API_HOST,
-      CREATORS_HOST: process.env.CREATORS_HOST,
-      PROJECT_TEMPLATES_LINK: process.env.PROJECT_TEMPLATES_LINK,
+      ...endpoints,
     },
   },
 
