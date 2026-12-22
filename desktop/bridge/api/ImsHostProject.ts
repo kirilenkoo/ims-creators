@@ -455,6 +455,18 @@ export class ImsHostProject extends ImsHostBase {
     return project_db.asset.assetsDeleteRef(params);
   }
 
+  async saveAssetVersion(projectPath: string, assetId: string, label: string, note: string) {
+    return requestProjectDb(projectPath, this._window).asset.versions.save(assetId, label, note);
+  }
+
+  async previewAssetVersion(projectPath: string, assetId: string, versionId: string) {
+    return requestProjectDb(projectPath, this._window).asset.versions.preview(assetId, versionId);
+  }
+
+  async restoreAssetVersion(projectPath: string, assetId: string, versionId: string, expectedHead: string) {
+    return requestProjectDb(projectPath, this._window).asset.versions.restore(assetId, versionId, expectedHead);
+  }
+
   async assetsGetHistory(
     projectPath: string,
     assetId: string,

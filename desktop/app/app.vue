@@ -159,6 +159,29 @@ provide('getDropdownHost', () => {
   position: relative;
 }
 
+// Keep the teleported history panel beside the editor, including when the
+// document has a fixed preferred width or a table of contents.
+.DesktopApp-main:has(> .right-panel .RightHistoryPanel) {
+  --right-panel-width: clamp(280px, 29vw, 400px);
+  padding-right: var(--right-panel-width);
+
+  .AssetsPageContent .CenteredContentLayout-right {
+    display: none;
+  }
+
+  .AssetsPageContent .CenteredContentLayout-content-wrapper,
+  .AssetsPageContent .CenteredContentLayout-content,
+  .AssetsPageContent .CenteredPage-inner {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .AssetsPageContent-active-element > .WidthResizer {
+    max-width: 100%;
+    margin: 0 auto;
+  }
+}
+
 .DesktopApp-main > .right-panel {
   position: absolute;
   right: 0;

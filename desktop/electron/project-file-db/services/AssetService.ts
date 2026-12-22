@@ -11,6 +11,7 @@ import { getAssetLocalPath, getAssetLocalPathById, getImsExtname, getIndexRangeS
 import { ASSET_EXT } from "./FileSystemService";
 import { once } from "node:events";
 import type { Writable } from "node:stream";
+import { AssetVersions } from './AssetVersions';
 import { HistoryChangeRecord } from "../logic/HistoryChangeRecord";
 import { BLOCK_NAME_META } from "~ims-app-base/logic/constants";
 import type { AssetHistoryDTO } from "~ims-app-base/logic/types/AssetHistory";
@@ -62,6 +63,7 @@ export type AssetServiceAssetChangeBatchOpDTO = {
 export class AssetService implements IProjectDatabaseAsset {
 
 
+    readonly versions: AssetVersions;
     private _sessionChangeHistory = new Map<string, HistoryChangeRecord>()
     private _sessionDeletedAssets = new ProjectFileDbCollection<ProjectFileDbAsset>();
     assets = new ProjectFileDbCollection<ProjectFileDbAsset>();
@@ -70,7 +72,7 @@ export class AssetService implements IProjectDatabaseAsset {
     private _typeChildren = new Map<string, Set<string>>();
 
     constructor(public db: ProjectFileDb) {
-
+        this.versions = new AssetVersions(db);
     }
 
     public async searchAssets(where: AssetQueryWhere): Promise<ProjectFileDbAsset[]> {
@@ -246,8 +248,9 @@ export class AssetService implements IProjectDatabaseAsset {
     public async computeFullAsset(
         db_asset: ProjectFileDbAsset,
         blocks_to_resolve: AssetBlockIdWithName[] | null = null,
+        detached = false,
     ): Promise<ProjectFileDbAsset> {
-        const current = this.assets.byId.get(db_asset.id) ?? db_asset;
+        const current = detached ? db_asset : (this.assets.byId.get(db_asset.id) ?? db_asset);
         const parent_change_at = this._getMaxTypeChangeTime(current);
         const asset_stale = !this._assetIsComputed(current, parent_change_at);
 
@@ -323,7 +326,7 @@ export class AssetService implements IProjectDatabaseAsset {
         if (asset_stale) {
             asset.computedAt = now;
         }
-        this.assets.replace(asset);
+        if (!detached) this.assets.replace(asset);
         return this._cloneFullAsset(asset);
     }
 
@@ -1261,7 +1264,22 @@ export class AssetService implements IProjectDatabaseAsset {
             }
         }
 
+        // The transaction has staged its operations but the collection still
+        // holds the previous objects. Keep those until the file write succeeds.
+        const previous = [...updatedIds].map(id => this.assets.byId.get(id));
         await tx.commit()
+        try {
+            for (const asset of previous) {
+                if (asset) await this.versions.record(asset, 'initial');
+            }
+            for (const id of new Set([...createdIds, ...updatedIds])) {
+                const saved = this.assets.byId.get(id);
+                if (saved) await this.versions.record(saved, createdIds.has(id) ? 'initial' : 'auto');
+            }
+        } catch (error) {
+            // Do not report an already committed file write as failed.
+            log.error('Failed to save local asset history', error);
+        }
         const updatedOrCreated = await this.assetsGetFull({
             where: {
                 id: [...createdIds, ...updatedIds],
@@ -1457,7 +1475,7 @@ export class AssetService implements IProjectDatabaseAsset {
         }
     }
     assetsGetHistory(assetId: string): Promise<ApiResultListWithMore<AssetHistoryDTO>> {
-        throw new Error("Method not implemented.");
+        return this.versions.list(assetId);
     }
 
     async exportToFile(assetId: string, target: string) {

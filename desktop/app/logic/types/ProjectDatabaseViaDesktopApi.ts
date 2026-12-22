@@ -209,6 +209,20 @@ export class ProjectDatabaseViaDesktopApi implements IProjectDatabase {
     return window.imshost.project.assetsDeleteRef(info.localPath, params);
   }
 
+  get localVersions() {
+    const path = this._projectManager.getProjectInfo()?.localPath;
+    if (!path) return undefined;
+    const project = window.imshost.project;
+    return {
+      save: (id: string, label: string, note: string) =>
+        project.saveAssetVersion(path, id, label, note),
+      preview: (id: string, version: string) =>
+        project.previewAssetVersion(path, id, version),
+      restore: (id: string, version: string, head: string) =>
+        project.restoreAssetVersion(path, id, version, head),
+    };
+  }
+
   assetsGetHistory(
     assetId: string,
   ): Promise<ApiResultListWithMore<AssetHistoryDTO>> {
