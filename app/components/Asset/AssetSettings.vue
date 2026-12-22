@@ -191,9 +191,11 @@ export default defineComponent({
               icon: 'task',
             }
           : null,
-        this.historyShown && !this.isDiscussion && !this.isDesktop
+        this.historyShown && !this.isDiscussion
           ? {
-              title: this.$t('gddPage.history'),
+              title: this.$t(
+                this.isDesktop ? 'gddPage.versionsHistory' : 'gddPage.history',
+              ),
               icon: 'history',
               action: this.showHistory,
             }
@@ -241,6 +243,12 @@ export default defineComponent({
     },
     historyShown() {
       if (!this.currentSingleAsset) return false;
+      if (
+        this.isDesktop &&
+        (this.isSystemAsset ||
+          !this.$getAppManager().get(CreatorAssetManager).localVersions)
+      )
+        return false;
       return this.currentSingleAsset.rights >= MIN_ASSET_RIGHTS_TO_HISTORY;
     },
     currentSingleAsset() {
@@ -467,7 +475,23 @@ export default defineComponent({
     },
     async showHistory() {
       if (!this.historyShown) return;
-      await this.assetEditor.changeMode('history');
+      if (this.assetEditor.historyModeVM) return;
+      const app = this.$getAppManager();
+      await app.get(UiManager).doTask(async () => {
+        const id = this.currentSingleAsset?.id;
+        if (!id) return;
+        if (this.isDesktop) {
+          const editor = app
+            .get(EditorManager)
+            .activeEditor?.getAssetBlockEditorForAsset(id);
+          if (editor && (editor.getHasChanges() || editor.isSaving())) {
+            await editor.saveChanges();
+            if (editor.getHasChanges()) return;
+          }
+        }
+        if (id === this.currentSingleAsset?.id)
+          await this.assetEditor.changeMode('history');
+      });
     },
   },
 });

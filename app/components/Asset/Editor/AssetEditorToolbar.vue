@@ -14,6 +14,7 @@
       <button
         class="is-button is-button-toolbar"
         :title="$t('gddPage.restoreThisVersion')"
+        :disabled="toolbarVm.canRestoreVersion === false"
         @click="restoreThisVersion()"
       >
         <i class="ri-save-fill AssetEditorToolbar-button-icon"></i>
@@ -189,7 +190,11 @@ export default defineComponent({
   },
   methods: {
     async restoreThisVersion() {
-      await this.toolbarVm.saveChanges();
+      await this.$getAppManager()
+        .get(UiManager)
+        .doTask(async () => {
+          await this.toolbarVm.restoreVersion?.();
+        });
     },
     saveChanges() {
       return this.$getAppManager()

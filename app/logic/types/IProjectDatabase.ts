@@ -43,6 +43,7 @@ export type ProjectContentChangeEventArg = {
 };
 
 export interface IProjectDatabaseAsset {
+  readonly localVersions?: import('./AssetHistory').LocalAssetVersions;
   assetsGetShort(
     query: ApiRequestList<AssetQueryWhere>,
   ): Promise<AssetsShortResult>;

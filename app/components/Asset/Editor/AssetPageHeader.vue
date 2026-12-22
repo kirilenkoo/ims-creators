@@ -57,6 +57,7 @@
       ></div>
       <div class="AssetPageHeader-manage">
         <asset-completion-check-widget
+          v-if="!vm.assetFullEditorVM.historyModeVM"
           class="AssetPageHeader-completion"
           :asset-id="vm.assetId"
         ></asset-completion-check-widget>
@@ -86,6 +87,7 @@
         </button>
         <div class="AssetPageHeader-manage-gear">
           <asset-settings
+            v-if="!vm.assetFullEditorVM.historyModeVM"
             :asset-editor="vm.assetFullEditorVM"
             :extra-items="overflowMenuItems"
             @delete="deleteAsset"
@@ -227,11 +229,13 @@ export default defineComponent({
       let rawCaption = '';
       let hasLocale = false;
       let hasProps = false;
-      const opened_asset = this.vm.assetFullEditorVM.getOpenedAssetFull();
+      const opened_asset =
+        this.vm.assetFullEditorVM.historyModeVM?.preview ??
+        this.vm.assetFullEditorVM.getOpenedAssetFull();
       if (opened_asset) {
         rawCaption = this.isRenamingInProcNewTitle
           ? this.isRenamingInProcNewTitle
-          : opened_asset.title;
+          : (opened_asset.title ?? '');
         caption = convertTranslatedTitle(rawCaption, (key) => this.$t(key));
         icon = opened_asset.icon;
         const blocks = calcResolvedBlocks(opened_asset);
@@ -264,6 +268,7 @@ export default defineComponent({
         : false;
     },
     canRename() {
+      if (this.vm.assetFullEditorVM.historyModeVM) return false;
       return this.vm.asset
         ? this.$getAppManager()
             .get(CreatorAssetManager)
@@ -271,6 +276,7 @@ export default defineComponent({
         : false;
     },
     canChange() {
+      if (this.vm.assetFullEditorVM.historyModeVM) return false;
       return this.vm.asset
         ? this.$getAppManager()
             .get(CreatorAssetManager)

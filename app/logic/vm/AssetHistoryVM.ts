@@ -18,7 +18,7 @@ import {
 } from '../types/AssetFullInstance';
 import type { SubscriberHandler } from '../types/Subscriber';
 import PromptDialog from '#components/Common/PromptDialog.vue';
-import type { AssetsFullResult } from '#logic/types/AssetsType';
+import type { AssetForEdit, AssetsFullResult } from '#logic/types/AssetsType';
 
 export class AssetHistoryVM {
   appManager: IAppManager;
@@ -27,6 +27,22 @@ export class AssetHistoryVM {
   loadError: string | null;
   mode: AssetHistoryMode = 'usual';
   history: ApiResultListWithMore<AssetHistoryDTO>;
+  preview: AssetForEdit | null = null;
+  comparing = false;
+  restored = false;
+  busy = false;
+  private previewEpoch = 0;
+
+  get local() {
+    return this.appManager.get(CreatorAssetManager).localVersions;
+  }
+
+  get canRestore() {
+    return (
+      !this.busy && this.loadDone && !!this.preview && !!this.selectedVersionId
+    );
+  }
+
   private _selectedVersionId: string | null;
   assetChanger: AssetChanger;
   private _subscribe: SubscriberHandler | null = null;
@@ -74,6 +90,8 @@ export class AssetHistoryVM {
   }
 
   destroy() {
+    ++this.loadEpoch;
+    ++this.previewEpoch;
     if (this._subscribe) {
       this._subscribe.unsubscribe();
       this._subscribe = null;
@@ -82,13 +100,18 @@ export class AssetHistoryVM {
 
   async load() {
     this.loadDone = false;
+    this.loadError = null;
     const load_epoch = ++this.loadEpoch;
     try {
-      this.history = await this.appManager
+      const history = await this.appManager
         .get(CreatorAssetManager)
         .getHistory(this.openedAssetId);
       if (load_epoch === this.loadEpoch) {
-        this._loadAssetChangerForSelectedVersion();
+        this.history = history;
+        const id = this._selectedVersionId;
+        await this.setSelectedVersionId(
+          history.list.some((row) => row.id === id) ? id : null,
+        );
       }
     } catch (err: any) {
       if (load_epoch === this.loadEpoch) {
@@ -101,23 +124,89 @@ export class AssetHistoryVM {
     }
   }
 
-  setSelectedVersionId(version_id: string | null) {
+  async setSelectedVersionId(version_id: string | null) {
+    const epoch = ++this.previewEpoch;
     this._selectedVersionId = version_id;
-    this._loadAssetChangerForSelectedVersion();
+    if (!this.local) {
+      this._loadAssetChangerForSelectedVersion();
+      return;
+    }
+    this.preview = null;
+    if (!version_id) {
+      this.comparing = false;
+      return;
+    }
+    try {
+      const preview = await this.local.preview(this.openedAssetId, version_id);
+      if (epoch === this.previewEpoch) this.preview = preview;
+    } catch (err: any) {
+      if (epoch === this.previewEpoch) {
+        this.loadError = err.message;
+        this._selectedVersionId = null;
+        this.comparing = false;
+      }
+    }
   }
 
-  async restoreVersion(version_id: string | null) {
-    this._loadAssetChanger(version_id);
-    await this.assetChanger.saveChanges();
+  async saveCurrent(label: string, note: string) {
+    if (!this.local || this.busy) return false;
+    this.busy = true;
+    try {
+      await this.local.save(this.openedAssetId, label, note);
+      await this.load();
+      return true;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async restoreVersion(version_id: string | null): Promise<boolean> {
+    const local = this.local;
+    if (!local) {
+      const changer = this._loadAssetChanger(version_id);
+      return changer ? changer.saveChanges() : false;
+    }
+    const head = this.history.list[0]?.id;
+    if (
+      !version_id ||
+      !head ||
+      version_id === head ||
+      this.busy ||
+      !this.loadDone
+    )
+      return false;
+    const row = this.history.list.find((item) => item.id === version_id);
+    if (!row) return false;
+    this.busy = true;
+    try {
+      const confirm = await this.appManager
+        .get(DialogManager)
+        .show(ConfirmDialog, {
+          header: this.appManager.$t('gddPage.restoreThisVersion'),
+          message: this.appManager.$t('localHistory.confirm', {
+            version: row.label || new Date(row.createdAt).toLocaleString(),
+          }),
+        });
+      if (!confirm) return false;
+      const result = await local.restore(this.openedAssetId, version_id, head);
+      this.restored = true;
+      this.appManager.get(CreatorAssetManager).updateFullInstanceCache(result);
+      return true;
+    } finally {
+      this.busy = false;
+    }
   }
 
   async saveAsCopy(
     version_id: string | null,
   ): Promise<AssetsFullResult | undefined> {
-    const asset_changer = this._loadAssetChanger(version_id);
-    if (!asset_changer) return;
-    const changed_asset_version = asset_changer.applyChanges(this._assetFull);
-    const changed_asset = unref(changed_asset_version);
+    const changed_asset = this.local
+      ? version_id
+        ? await this.local.preview(this.openedAssetId, version_id)
+        : this._assetFull
+      : unref(
+          this._loadAssetChanger(version_id)?.applyChanges(this._assetFull),
+        );
     if (!changed_asset) return;
     const full = copyAssetFullData(changed_asset);
     const new_title = (
@@ -144,7 +233,11 @@ export class AssetHistoryVM {
   }
 
   private _loadAssetChanger(version_id: string | null): AssetChanger | null {
-    if (!this.openedAssetId) return null;
+    if (
+      !this.openedAssetId ||
+      (version_id && !this.history.list.some((row) => row.id === version_id))
+    )
+      return null;
     const new_asset_changer = new AssetChangerDefault(
       this.appManager,
       this._assetFull,

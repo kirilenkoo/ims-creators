@@ -14,7 +14,16 @@
       @close-history-mode="assetEditor.changeMode('usual')"
     >
       <template #default="{ assetBlockEditor }">
+        <asset-version-comparison
+          v-if="
+            assetEditor.historyModeVM?.comparing &&
+            assetEditor.historyModeVM.preview
+          "
+          :previous="assetEditor.historyModeVM.preview"
+          :current="currentSingleAsset"
+        />
         <slot
+          v-else
           name="blockEditor"
           :asset-full="currentSingleAsset"
           :asset-block-editor="assetBlockEditor"
@@ -24,6 +33,10 @@
             :is="
               layoutDescriptor.editorComponent ??
               defaultAssetLayoutDescriptor.editorComponent
+            "
+            :key="
+              assetEditor.historyModeVM?.selectedVersionId ??
+              currentSingleAsset.id
             "
             ref="editorComp"
             class="AssetFullEditor-blockEditor"
@@ -81,6 +94,7 @@ import {
 import EditorManager from '../../../logic/managers/EditorManager';
 import CommentManager from '../../../logic/managers/CommentManager';
 import RightPanel from '#components/Common/RightPanel.vue';
+import AssetVersionComparison from '../History/AssetVersionComparison.vue';
 import AssetHistory from '../History/AssetHistory.vue';
 
 export default defineComponent({
@@ -90,6 +104,7 @@ export default defineComponent({
     AssetBlockEditorRoot,
     RightPanel,
     AssetHistory,
+    AssetVersionComparison,
   },
   props: {
     assetEditor: {

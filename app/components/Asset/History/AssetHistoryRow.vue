@@ -5,15 +5,28 @@
         {{ createdAt }}
       </div>
       <div class="AssetHistoryRow-info">
-        <div class="AssetHistoryRow-user">
+        <div v-if="historyRow.kind && current" class="AssetHistoryRow-user">
+          {{ $t('localHistory.current') }}
+        </div>
+        <div v-else-if="!historyRow.kind" class="AssetHistoryRow-user">
           <i class="ri-user-fill"></i>
           {{ historyRow.user.Name }}
         </div>
-        <div class="AssetHistoryRow-menu">
+        <div
+          v-if="menuList.length && !busy"
+          class="AssetHistoryRow-menu"
+          @click.stop
+        >
           <menu-button class="AssetHistoryRow-menu-button">
             <menu-list :menu-list="menuList"></menu-list>
           </menu-button>
         </div>
+      </div>
+    </div>
+    <div v-if="historyRow.kind" class="AssetHistoryRow-content">
+      {{ historyRow.label || $t('localHistory.' + historyRow.kind) }}
+      <div v-if="historyRow.note" class="AssetHistoryRow-note">
+        {{ historyRow.note }}
       </div>
     </div>
   </div>
@@ -37,6 +50,8 @@ export default defineComponent({
     MenuList,
   },
   props: {
+    current: Boolean,
+    busy: Boolean,
     historyRow: {
       type: Object as PropType<AssetHistoryDTO>,
       required: true,
@@ -50,12 +65,16 @@ export default defineComponent({
   computed: {
     menuList() {
       return [
-        {
-          name: 'restoreVersion',
-          title: this.$t('gddPage.restoreThisVersion'),
-          icon: 'ri-save-fill',
-          action: () => this.restoreThisVersion(),
-        },
+        ...(this.current && this.historyRow.kind
+          ? []
+          : [
+              {
+                name: 'restoreVersion',
+                title: this.$t('gddPage.restoreThisVersion'),
+                icon: 'ri-save-fill',
+                action: () => this.restoreThisVersion(),
+              },
+            ]),
         ...(this.assetFull.typeIds.includes(TASK_ASSET_ID)
           ? []
           : [
@@ -69,6 +88,11 @@ export default defineComponent({
       ];
     },
     createdAt() {
+      if (this.historyRow.kind) {
+        return new Date(this.historyRow.createdAt).toLocaleString(
+          this.$getAppManager().get(UiManager).getLanguage(),
+        );
+      }
       return formatDateTime(
         this.historyRow.createdAt,
         this.$getAppManager().get(UiManager).getLanguage(),
@@ -190,7 +214,13 @@ export default defineComponent({
 }
 
 .AssetHistoryRow-content {
-  flex: 1;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.AssetHistoryRow-note {
+  white-space: pre-wrap;
+  margin-top: 4px;
+  color: var(--local-sub-text-color);
 }
 
 .AssetHistoryRow-date {

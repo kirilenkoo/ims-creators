@@ -126,10 +126,11 @@ export class AssetFullEditorVM {
       ? this.getAssetFull(this.openedAssetId)
       : null;
     if (mode === 'history') {
-      if (full_asset) {
+      if (full_asset && !this.historyModeVM) {
         this.historyModeVM = new AssetHistoryVM(this.appManager, full_asset);
-        await this.historyModeVM.init();
-        await this.historyModeVM.load();
+        const history = this.historyModeVM;
+        await history.init();
+        if (history === this.historyModeVM) await history.load();
       }
     } else {
       if (this.historyModeVM) {

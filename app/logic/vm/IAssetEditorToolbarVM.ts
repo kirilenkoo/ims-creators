@@ -1,6 +1,8 @@
 import type { ExtendedMenuListItem } from '../types/MenuList';
 
 export interface IAssetEditorToolbarVM {
+  readonly canRestoreVersion?: boolean;
+  restoreVersion?(): Promise<void>;
   getToolbarActions(): ExtendedMenuListItem[];
 
   isUndoRedoBusy(): false | 'undo' | 'redo';

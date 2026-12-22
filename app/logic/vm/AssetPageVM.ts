@@ -59,5 +59,7 @@ export class AssetPageVM extends PageVMBase<AssetPageVMParams> {
     }
   }
 
-  destroy() {}
+  destroy() {
+    this._assetFullEditorVM.destroy();
+  }
 }

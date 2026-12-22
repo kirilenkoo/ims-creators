@@ -1600,6 +1600,10 @@ export default class CreatorAssetManager extends AppSubManagerBase {
     });
   }
 
+  get localVersions() {
+    return this._projectDatabase?.localVersions;
+  }
+
   async getHistory(
     assetId: string,
   ): Promise<ApiResultListWithMore<AssetHistoryDTO>> {

@@ -127,7 +127,7 @@ export default defineComponent({
       return this.assetBlockEditor.selectedBlockIds.size;
     },
     selectionVisible() {
-      return !this.isReadonly && this.selectionCount > 0;
+      return !this.historyModeVM && !this.isReadonly && this.selectionCount > 0;
     },
     isActiveEditor() {
       return (
@@ -172,7 +172,11 @@ export default defineComponent({
       this.assetBlockEditor.historyModeVM = this.historyModeVM;
       await this.assetBlockEditor.init();
     },
-    historyModeVM() {
+    historyModeVM(
+      _next: AssetHistoryVM | null,
+      previous: AssetHistoryVM | null,
+    ) {
+      if (previous?.restored) this.assetBlockEditor.resetAfterRestore();
       if (this.assetBlockEditorHistoryMode !== this.historyModeVM) {
         this.assetBlockEditor.historyModeVM = this.historyModeVM;
       }
@@ -194,7 +198,7 @@ export default defineComponent({
       }
       if (init) {
         this.globalKeydownHandler = (ev) => {
-          if (this.isActiveEditor) {
+          if (this.isActiveEditor && !this.historyModeVM) {
             if (ev.code === 'KeyS' && (ev.ctrlKey || ev.metaKey)) {
               ev.preventDefault();
               this.assetBlockEditor.saveChanges();

@@ -1,7 +1,7 @@
 <template>
   <div class="AssetHistory">
     <div
-      v-if="showHeader"
+      v-if="showHeader && !assetHistory.busy"
       class="AssetHistory-close is-button-icon"
       @click="$emit('close')"
     >
@@ -12,8 +12,85 @@
     </div>
     <div v-if="assetHistory.loadError" class="error-message-block">
       {{ assetHistory.loadError }}
+      <button class="is-button" @click="assetHistory.load()">
+        {{ $t('localHistory.retry') }}
+      </button>
     </div>
     <template v-else>
+      <div v-if="assetHistory.local" class="AssetHistory-actions">
+        <template v-if="naming">
+          <form-input
+            :autofocus="true"
+            :value="label"
+            :placeholder="$t('localHistory.name')"
+            @input="label = $event"
+          />
+          <form-input
+            type="textarea"
+            :value="note"
+            :placeholder="$t('localHistory.note')"
+            @input="note = $event"
+          />
+          <div class="AssetHistory-buttons">
+            <button class="is-button" @click="naming = false">
+              {{ $t('common.dialogs.cancel') }}
+            </button>
+            <button
+              class="is-button accent"
+              :disabled="
+                assetHistory.busy ||
+                !label.trim() ||
+                label.length > 120 ||
+                note.length > 2000
+              "
+              @click="saveCurrent"
+            >
+              {{ $t('common.dialogs.save') }}
+            </button>
+          </div>
+        </template>
+        <template v-else-if="assetHistory.selectedVersionId">
+          <button
+            class="is-button"
+            :disabled="!assetHistory.canRestore"
+            @click="assetHistory.comparing = !assetHistory.comparing"
+          >
+            <i class="ri-contrast-2-line"></i>
+            {{
+              $t(
+                assetHistory.comparing
+                  ? 'localHistory.preview'
+                  : 'localHistory.compare',
+              )
+            }}
+          </button>
+          <button
+            class="is-button accent"
+            :disabled="!assetHistory.canRestore"
+            @click="restoreVersion(assetHistory.selectedVersionId)"
+          >
+            {{ $t('gddPage.restoreThisVersion') }}
+          </button>
+        </template>
+        <button
+          v-else
+          class="is-button"
+          :disabled="assetHistory.busy || !assetHistory.loadDone"
+          @click="naming = true"
+        >
+          <i class="ri-save-line"></i>
+          {{ $t('localHistory.save') }}
+        </button>
+      </div>
+      <div
+        v-if="
+          !assetHistory.loadDone ||
+          (assetHistory.selectedVersionId &&
+            assetHistory.local &&
+            !assetHistory.preview)
+        "
+        class="loaderBarFloat"
+      ></div>
       <div
         class="AssetHistory-rows tiny-scrollbars"
         :class="{ 'AssetHistory-rows-short': daysLimit }"
@@ -28,10 +105,10 @@
               (ind === 0 && !assetHistory.selectedVersionId),
           }"
           :history-row="historyRow"
+          :current="ind === 0"
+          :busy="assetHistory.busy"
           :asset-full="assetHistory.assetFull"
-          @click="
-            assetHistory.setSelectedVersionId(ind === 0 ? null : historyRow.id)
-          "
+          @click="selectVersion(ind === 0 ? null : historyRow.id)"
           @restore-version="restoreVersion($event)"
           @save-as-copy="saveAsCopy($event)"
         ></asset-history-row>
@@ -50,6 +127,7 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue';
 import UiManager from '../../../logic/managers/UiManager';
+import FormInput from '../../Form/FormInput.vue';
 import AssetHistoryRow from './AssetHistoryRow.vue';
 import ProjectManager from '../../../logic/managers/ProjectManager';
 import type { AssetHistoryVM } from '#logic/vm/AssetHistoryVM';
@@ -59,6 +137,7 @@ export default defineComponent({
   name: 'AssetHistory',
   components: {
     AssetHistoryRow,
+    FormInput,
   },
   props: {
     assetHistory: {
@@ -71,8 +150,12 @@ export default defineComponent({
     },
   },
   emits: ['close'],
+  data() {
+    return { naming: false, label: '', note: '' };
+  },
   computed: {
     daysLimit() {
+      if (this.assetHistory.local) return false;
       const project_info = this.$getAppManager()
         .get(ProjectManager)
         .getProjectInfo();
@@ -87,9 +170,29 @@ export default defineComponent({
     async upgrade() {
       await this.$getAppManager().get(UiManager).showUpgradeDialog();
     },
+    selectVersion(id: string | null) {
+      if (this.assetHistory.busy) return;
+      this.naming = false;
+      this.assetHistory.setSelectedVersionId(id);
+    },
+    async saveCurrent() {
+      await this.$getAppManager()
+        .get(UiManager)
+        .doTask(async () => {
+          if (await this.assetHistory.saveCurrent(this.label, this.note)) {
+            this.naming = false;
+            this.label = '';
+            this.note = '';
+          }
+        });
+    },
     async restoreVersion(version_id: string) {
-      this.$emit('close');
-      await this.assetHistory.restoreVersion(version_id);
+      await this.$getAppManager()
+        .get(UiManager)
+        .doTask(async () => {
+          if (await this.assetHistory.restoreVersion(version_id))
+            this.$emit('close');
+        });
     },
     async saveAsCopy(version_id: string) {
       await this.$getAppManager()
@@ -117,18 +220,33 @@ export default defineComponent({
 <style lang="scss" rel="stylesheet/scss" scoped>
 @use '$style/devices-mixins.scss';
 .AssetHistory {
+  display: flex;
+  flex-direction: column;
   max-width: 800px;
   position: relative;
   height: 100%;
 }
 
+.AssetHistory-actions,
+.AssetHistory-buttons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.AssetHistory-actions {
+  flex-direction: column;
+}
+.AssetHistory-buttons {
+  justify-content: flex-end;
+}
 .AssetHistory-rows {
   overflow: auto;
-  height: calc(100% - 37px);
+  flex: 1;
+  min-height: 0;
 }
 
 .AssetHistory-rows-short {
-  height: calc(100% - 200px);
+  margin-bottom: 160px;
 }
 
 .AssetHistory-row {

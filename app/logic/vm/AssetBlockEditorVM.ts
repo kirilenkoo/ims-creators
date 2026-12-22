@@ -90,6 +90,7 @@ export class AssetBlockEditorVM implements IProjectContext, IEditorVM {
     const res = reactive(raw);
     let cachedAssetEdited: AssetForEdit | null = res.assetFull;
     raw.assetEditedComp = computed(() => {
+      if (res.historyModeVM?.preview) return res.historyModeVM.preview;
       if (res.assetChanger.isSaving) return cachedAssetEdited;
       cachedAssetEdited = res.assetFull
         ? res.assetChanger.applyChanges(res.assetFull)
@@ -133,8 +134,11 @@ export class AssetBlockEditorVM implements IProjectContext, IEditorVM {
   }
 
   async saveHistoryCopy(): Promise<void> {
-    await this.historyModeVM?.saveAsCopy(this.historyModeVM.selectedVersionId);
-    this.historyModeVM = null;
+    if (
+      await this.historyModeVM?.saveAsCopy(this.historyModeVM.selectedVersionId)
+    ) {
+      this.historyModeVM = null;
+    }
   }
 
   get assetChanger(): AssetChanger {
@@ -378,7 +382,31 @@ export class AssetBlockEditorVM implements IProjectContext, IEditorVM {
   async redo(): Promise<void> {
     await this.assetChanger.redo();
   }
+  get canRestoreVersion() {
+    return this.historyModeVM?.local ? this.historyModeVM.canRestore : true;
+  }
+
+  resetAfterRestore() {
+    // The undo stack was based on the pre-restore document.
+    this._assetChanger = new AssetChangerDefault(
+      this.appManager,
+      this.assetFull,
+      this._projectInfo?.id ?? null,
+    );
+    this.selectedBlockIds.clear();
+    this.exitEditMode();
+  }
+
+  async restoreVersion() {
+    const history = this.historyModeVM;
+    if (!history) return;
+    if (await history.restoreVersion(history.selectedVersionId)) {
+      this.historyModeVM = null;
+    }
+  }
+
   async saveChanges(): Promise<boolean> {
+    if (this.historyModeVM?.local) return false;
     if (!this.assetFull) {
       return false;
     }
