@@ -1,3 +1,4 @@
 [submodule "ims-app-base"]
 	path = ims-app-base
-	url = ../ims-app-base.git
+	url = ../ims-creators.git
+	branch = ims-app-base
